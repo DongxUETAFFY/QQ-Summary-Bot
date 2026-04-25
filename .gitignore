@@ -1,0 +1,10 @@
+node_modules/
+worker/node_modules/
+server/node_modules/
+.npm-cache-*/
+.tmp/
+deploy/server.env
+deploy/*.env
+deploy/cloudflare-api-token.txt
+deploy/cloudflare-api-token.md
+*.log

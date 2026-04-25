@@ -1,0 +1,24 @@
+{
+  "name": "qq-learning-bot-worker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "powershell -NoProfile -ExecutionPolicy Bypass -File .\\scripts\\wrangler-with-token.ps1 deploy",
+    "cf:whoami": "powershell -NoProfile -ExecutionPolicy Bypass -File .\\scripts\\wrangler-with-token.ps1 whoami",
+    "cf:secret:list": "powershell -NoProfile -ExecutionPolicy Bypass -File .\\scripts\\wrangler-with-token.ps1 secret list",
+    "cf:wrangler": "powershell -NoProfile -ExecutionPolicy Bypass -File .\\scripts\\wrangler-with-token.ps1",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@cloudflare/puppeteer": "^1.0.2"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20260410.0",
+    "typescript": "^5.8.3",
+    "vitest": "^3.1.1",
+    "wrangler": "^4.14.1"
+  }
+}

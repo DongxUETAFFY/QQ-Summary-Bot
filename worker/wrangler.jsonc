@@ -1,0 +1,24 @@
+{
+  "name": "qq-learning-bot",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-04-23",
+  "compatibility_flags": ["nodejs_compat"],
+  "triggers": {
+    "crons": ["0 7 * * *", "59 15 * * *"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "qq-learning-bot",
+      "database_id": "bd0ffed6-2ebe-46ea-b9cf-c8f9ae4d42fc",
+      "migrations_dir": "./schema"
+    }
+  ],
+  "browser": {
+    "binding": "BROWSER"
+  },
+  "vars": {
+    "TIMEZONE": "Asia/Shanghai",
+    "VOLCENGINE_BASE_URL": "https://ark.cn-beijing.volces.com/api/coding/v3"
+  }
+}

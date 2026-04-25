@@ -1,0 +1,8 @@
+Paste a Cloudflare API token here for non-interactive Wrangler commands.
+
+Required scopes for this project are at least:
+- Workers Scripts: Edit
+- D1: Edit
+- Account: Read
+
+This file is gitignored.
