@@ -128,7 +128,7 @@ describe("extractChatCompletionContent", () => {
     });
   });
 
-  test("allows extra time for plain text chat replies before timing out", async () => {
+  test("uses a short timeout for plain text chat replies", async () => {
     vi.useFakeTimers();
     let abortCount = 0;
     vi.stubGlobal(
@@ -152,11 +152,11 @@ describe("extractChatCompletionContent", () => {
       "hello"
     );
 
-    await vi.advanceTimersByTimeAsync(20_001);
+    await vi.advanceTimersByTimeAsync(12_001);
     expect(abortCount).toBe(0);
 
     const expectation = expect(pending).rejects.toThrow("Volcengine request timed out");
-    await vi.advanceTimersByTimeAsync(25_000);
+    await vi.advanceTimersByTimeAsync(8_000);
     await expectation;
     expect(abortCount).toBe(1);
   });

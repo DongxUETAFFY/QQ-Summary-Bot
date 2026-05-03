@@ -24,6 +24,7 @@ export interface DeliveryTask {
 export type JobType = "afternoon" | "night";
 
 export interface SummaryMessage {
+  sender_id: string;
   sender_name: string;
   content_text: string;
   sent_at: string;
@@ -67,6 +68,15 @@ export interface ProposalSuggestion {
   nextSteps: string[];
 }
 
+export interface PriorityMemberInsight {
+  memberId: string;
+  memberName: string;
+  originalSignal: string;
+  restatement: string;
+  generalization: string;
+  extensionQuestions: string[];
+}
+
 export interface SummaryResult {
   learningOverview: string;
   topTakeaways: string[];
@@ -82,6 +92,7 @@ export interface SummaryResult {
   supplementalAnswers: SupplementalAnswer[];
   proposalSuggestions: ProposalSuggestion[];
   termExplanations: SummaryTermExplanation[];
+  priorityMemberInsights: PriorityMemberInsight[];
   webEnrichment?: SummaryWebEnrichment;
 }
 
@@ -126,4 +137,5 @@ export interface ServerConfig {
   volcengineModel?: string;
   volcengineBaseUrl: string;
   summaryCheckIntervalMs: number;
+  priorityMemberIds: Set<string>;
 }

@@ -31,11 +31,24 @@ describe("buildReportHtml", () => {
           nextSteps: ["先定义最小可跑 demo", "补一份验收清单"]
         }
       ],
-      termExplanations: []
+      termExplanations: [],
+      priorityMemberInsights: [
+        {
+          memberId: "879600610",
+          memberName: "PriorityAlice",
+          originalSignal: "MCP 工具注册应该先做能力边界。",
+          restatement: "先定义工具能做什么，再接入 agent。",
+          generalization: "工具能力边界设计是 agent workflow 的前置条件。",
+          extensionQuestions: ["如何验证工具权限边界？"]
+        }
+      ]
     });
 
     expect(html).toContain("时间范围：2026-04-23 00:00-14:59");
     expect(html).toContain("日报补充回答");
+    expect(html).toContain("重点成员洞察");
+    expect(html).toContain("PriorityAlice");
+    expect(html).toContain("工具能力边界设计");
     expect(html).toContain("半成型想法的建议方案");
     expect(html).toContain("有没有最新的 harness 实践？");
     expect(html).toContain("准备搞 sdd + 多 agent 交叉 + 测试自验证");
@@ -54,6 +67,7 @@ describe("buildReportHtml", () => {
       supplementalAnswers: [],
       proposalSuggestions: [],
       termExplanations: [],
+      priorityMemberInsights: [],
       webEnrichment: {
         relatedResources: [
           {

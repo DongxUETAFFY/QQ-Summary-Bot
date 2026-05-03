@@ -24,6 +24,7 @@ const dbMock = vi.hoisted(() => ({
   ]),
   getMessagesForWindow: vi.fn(async () => [
     {
+      sender_id: "879600610",
       sender_name: "Alice",
       content_text: "Discussed RAG indexing",
       sent_at: "2026-04-23T15:00:00+08:00"
@@ -71,7 +72,17 @@ const summaryResult: SummaryResult = {
   smallTalkNote: "small talk",
   supplementalAnswers: [],
   proposalSuggestions: [],
-  termExplanations: []
+  termExplanations: [],
+  priorityMemberInsights: [
+    {
+      memberId: "879600610",
+      memberName: "Alice",
+      originalSignal: "MCP tool registration needs boundaries",
+      restatement: "工具接入前要先定义能力边界",
+      generalization: "工具能力边界设计",
+      extensionQuestions: ["如何验证工具权限边界？"]
+    }
+  ]
 };
 
 describe("summary job routes", () => {
@@ -113,6 +124,7 @@ describe("summary job routes", () => {
       already_completed: false,
       messages: [
         {
+          sender_id: "879600610",
           sender_name: "Alice",
           content_text: "Discussed RAG indexing",
           sent_at: "2026-04-23T15:00:00+08:00"
@@ -184,7 +196,7 @@ describe("summary job routes", () => {
       env.DB,
       10,
       "1572402422",
-      expect.stringContaining("QQ群学习日报（15:00-23:58）")
+      expect.stringContaining("重点成员洞察")
     );
   });
 

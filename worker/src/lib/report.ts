@@ -1,4 +1,5 @@
 import type {
+  PriorityMemberInsight,
   ProposalSuggestion,
   SummaryResult,
   SummaryWebEnrichment,
@@ -94,6 +95,25 @@ function renderProposalSuggestions(items: ProposalSuggestion[]): string {
     .join("");
 }
 
+function renderPriorityMemberInsights(items: PriorityMemberInsight[]): string {
+  if (items.length === 0) {
+    return '<p class="small">本时段没有识别到重点成员的高价值知识信号。</p>';
+  }
+
+  return items
+    .map(
+      (item) => `
+      <section class="card">
+        <h3>${escapeHtml(item.memberName || item.memberId)}</h3>
+        <p><strong>原始信号：</strong>${escapeHtml(item.originalSignal)}</p>
+        <p><strong>复述总结：</strong>${escapeHtml(item.restatement)}</p>
+        <p><strong>泛化延伸：</strong>${escapeHtml(item.generalization)}</p>
+        <ul>${item.extensionQuestions.map((question) => `<li>${escapeHtml(question)}</li>`).join("")}</ul>
+      </section>`
+    )
+    .join("");
+}
+
 export function buildReportHtml(title: string, windowLabel: string, result: SummaryResult): string {
   const themesHtml = result.coreThemes
     .map(
@@ -153,6 +173,9 @@ export function buildReportHtml(title: string, windowLabel: string, result: Summ
 
       <h2>群内已讨论出的重点</h2>
       ${themesHtml || '<p class="small">本时段没有形成足够明确的主题。</p>'}
+
+      <h2>重点成员洞察</h2>
+      ${renderPriorityMemberInsights(result.priorityMemberInsights || [])}
 
       <section class="card">
         <h2>深化理解</h2>

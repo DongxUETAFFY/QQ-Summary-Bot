@@ -6,6 +6,12 @@ function requireEnv(name) {
     }
     return value;
 }
+function parseIdSet(value) {
+    return new Set((value || "")
+        .split(",")
+        .map((item) => item.trim())
+        .filter(Boolean));
+}
 export function loadConfig() {
     return {
         port: Number(process.env.PORT || 3100),
@@ -20,7 +26,8 @@ export function loadConfig() {
         botQQ: process.env.BOT_QQ || "3576464946",
         volcengineApiKey: process.env.VOLCENGINE_API_KEY,
         volcengineModel: process.env.VOLCENGINE_MODEL,
-        volcengineBaseUrl: (process.env.VOLCENGINE_BASE_URL || "https://ark.cn-beijing.volces.com/api/coding/v3").replace(/\/$/, ""),
-        summaryCheckIntervalMs: Number(process.env.SUMMARY_CHECK_INTERVAL_MS || 30000)
+        volcengineBaseUrl: (process.env.VOLCENGINE_BASE_URL || "https://api.deepseek.com").replace(/\/$/, ""),
+        summaryCheckIntervalMs: Number(process.env.SUMMARY_CHECK_INTERVAL_MS || 30000),
+        priorityMemberIds: parseIdSet(process.env.PRIORITY_MEMBER_IDS)
     };
 }

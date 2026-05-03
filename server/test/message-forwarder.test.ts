@@ -12,7 +12,8 @@ const config: ServerConfig = {
   napCatBaseUrl: "http://127.0.0.1:3001",
   pollIntervalMs: 60000,
   downloadDir: "./tmp",
-  summaryCheckIntervalMs: 30000
+  summaryCheckIntervalMs: 30000,
+  priorityMemberIds: new Set()
 };
 
 describe("buildIngestPayload", () => {

@@ -141,7 +141,7 @@ export function compactSummaryMessages(messages: SummaryMessage[]): SummaryMessa
 
   for (const message of sanitized) {
     const previous = merged.at(-1);
-    if (previous && previous.sender_name === message.sender_name) {
+    if (previous && previous.sender_id === message.sender_id && previous.sender_name === message.sender_name) {
       previous.content_text = `${previous.content_text} / ${message.content_text}`.slice(0, MAX_MESSAGE_CHARS * 2);
       previous.sent_at = message.sent_at;
       continue;
@@ -172,10 +172,12 @@ export function compactSummaryMessages(messages: SummaryMessage[]): SummaryMessa
   return trimmed.length > 0 ? trimmed : limited.slice(0, 10);
 }
 
-export function buildSummaryPrompt(messages: SummaryMessage[]): string {
-  const transcript = compactSummaryMessages(messages)
-    .map((message) => `[${message.sent_at}] ${message.sender_name}: ${message.content_text}`)
+export function buildSummaryPrompt(messages: SummaryMessage[], priorityMemberIds = new Set<string>()): string {
+  const compacted = compactSummaryMessages(messages);
+  const transcript = compacted
+    .map((message) => formatTranscriptRow(message, priorityMemberIds))
     .join("\n");
+  const hasPriorityMessages = compacted.some((message) => isPriorityMember(message, priorityMemberIds));
 
   return [
     "You are preparing a Chinese learning-focused QQ group digest.",
@@ -190,7 +192,11 @@ export function buildSummaryPrompt(messages: SummaryMessage[]): string {
     "Identify explicit questions that were asked but not fully answered in the chat, then output them in supplementalAnswers with question and answer.",
     "Identify half-formed ideas, requests for suggestions, requests for a framework, or early drafts seeking feedback, then output them in proposalSuggestions with idea, challenge, recommendation, and nextSteps.",
     "Use termExplanations for compact frontier terms and abbreviations, especially SDD, TDD, DDD, MCP, RAG, eval, harness, context engineering, and agent workflow.",
-    'Schema: {"learningOverview":"string","topTakeaways":["string"],"coreThemes":[{"title":"string","focus":"string","viewpoints":["string"],"conclusion":"string"}],"deepening":"string","openQuestions":["string"],"smallTalkNote":"string","supplementalAnswers":[{"question":"string","answer":"string"}],"proposalSuggestions":[{"idea":"string","challenge":"string","recommendation":"string","nextSteps":["string"]}],"termExplanations":[{"term":"string","definition":"string","contextMeaning":"string","whyItMatters":"string","distinction":"string","example":"string"}]}',
+    "Priority member knowledge signals: messages marked with \"(priority)\" come from configured high-signal members. Only amplify their learning, engineering, product, workflow, architecture, AI, tooling, research, or methodology content; do not amplify pure small talk. For each useful priority signal, restate it clearly, generalize it into a reusable concept or method, and propose follow-up questions in priorityMemberInsights.",
+    hasPriorityMessages
+      ? "The transcript contains priority member messages. Preserve their useful knowledge signals even when they are brief."
+      : "The transcript contains no configured priority member messages; return priorityMemberInsights as an empty array unless a priority marker is present.",
+    'Schema: {"learningOverview":"string","topTakeaways":["string"],"coreThemes":[{"title":"string","focus":"string","viewpoints":["string"],"conclusion":"string"}],"deepening":"string","openQuestions":["string"],"smallTalkNote":"string","supplementalAnswers":[{"question":"string","answer":"string"}],"proposalSuggestions":[{"idea":"string","challenge":"string","recommendation":"string","nextSteps":["string"]}],"termExplanations":[{"term":"string","definition":"string","contextMeaning":"string","whyItMatters":"string","distinction":"string","example":"string"}],"priorityMemberInsights":[{"memberId":"string","memberName":"string","originalSignal":"string","restatement":"string","generalization":"string","extensionQuestions":["string"]}]}',
     "Chat transcript:",
     transcript
   ].join("\n");
@@ -220,8 +226,18 @@ function defaultSummaryResult(): SummaryResult {
     smallTalkNote: "本时段以闲聊或零散交流为主。",
     supplementalAnswers: [],
     proposalSuggestions: [],
-    termExplanations: []
+    termExplanations: [],
+    priorityMemberInsights: []
   };
+}
+
+function isPriorityMember(message: SummaryMessage, priorityMemberIds: Set<string>): boolean {
+  return priorityMemberIds.has(message.sender_id);
+}
+
+function formatTranscriptRow(message: SummaryMessage, priorityMemberIds: Set<string>): string {
+  const marker = isPriorityMember(message, priorityMemberIds) ? " (priority)" : "";
+  return `[${message.sent_at}] ${message.sender_name}${marker}: ${message.content_text}`;
 }
 
 export async function generateSummaryFromMessages(
@@ -233,19 +249,23 @@ export async function generateSummaryFromMessages(
     return defaultSummaryResult();
   }
 
-  const raw = await requestSummaryCompletion(config, buildSummaryPrompt(compacted));
+  const raw = await requestSummaryCompletion(config, buildSummaryPrompt(compacted, config.priorityMemberIds));
   const parsed = JSON.parse(extractJsonObject(raw)) as SummaryResult;
+  const fallback = defaultSummaryResult();
 
   return {
-    learningOverview: parsed.learningOverview || defaultSummaryResult().learningOverview,
-    topTakeaways: Array.isArray(parsed.topTakeaways) ? parsed.topTakeaways.slice(0, 3) : defaultSummaryResult().topTakeaways,
+    learningOverview: parsed.learningOverview || fallback.learningOverview,
+    topTakeaways: Array.isArray(parsed.topTakeaways) ? parsed.topTakeaways.slice(0, 3) : fallback.topTakeaways,
     coreThemes: Array.isArray(parsed.coreThemes) ? parsed.coreThemes.slice(0, 4) : [],
-    deepening: parsed.deepening || defaultSummaryResult().deepening,
+    deepening: parsed.deepening || fallback.deepening,
     openQuestions: Array.isArray(parsed.openQuestions) ? parsed.openQuestions.slice(0, 3) : [],
-    smallTalkNote: parsed.smallTalkNote || defaultSummaryResult().smallTalkNote,
+    smallTalkNote: parsed.smallTalkNote || fallback.smallTalkNote,
     supplementalAnswers: Array.isArray(parsed.supplementalAnswers) ? parsed.supplementalAnswers.slice(0, 3) : [],
     proposalSuggestions: Array.isArray(parsed.proposalSuggestions) ? parsed.proposalSuggestions.slice(0, 3) : [],
-    termExplanations: Array.isArray(parsed.termExplanations) ? parsed.termExplanations.slice(0, 6) : []
+    termExplanations: Array.isArray(parsed.termExplanations) ? parsed.termExplanations.slice(0, 6) : [],
+    priorityMemberInsights: Array.isArray(parsed.priorityMemberInsights)
+      ? parsed.priorityMemberInsights.slice(0, 5)
+      : []
   };
 }
 

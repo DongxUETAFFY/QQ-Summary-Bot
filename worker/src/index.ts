@@ -61,7 +61,7 @@ export default {
     }
 
     if (request.method === "POST" && url.pathname === "/api/internal/chat-command") {
-      return handleGroupChat(request, env);
+      return handleGroupChat(request, env, ctx);
     }
 
     if (request.method === "GET" && url.pathname === "/api/internal/debug-env") {

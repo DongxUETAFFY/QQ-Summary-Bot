@@ -41,6 +41,10 @@ function buildReportTitle(jobType: JobType): string {
 }
 
 function buildDigest(title: string, summary: SummaryResult, hasWebEnrichment: boolean): string {
+  const priorityInsightLines = (summary.priorityMemberInsights || [])
+    .slice(0, 2)
+    .map((item, index) => `重点成员洞察 ${index + 1}: ${item.memberName || item.memberId} - ${item.generalization}`);
+
   return [
     `【${title}】`,
     "",
@@ -51,6 +55,8 @@ function buildDigest(title: string, summary: SummaryResult, hasWebEnrichment: bo
     ...summary.supplementalAnswers.slice(0, 2).map((item, index) => `补答 ${index + 1}: ${item.question}`),
     "",
     ...summary.proposalSuggestions.slice(0, 2).map((item, index) => `建议 ${index + 1}: ${item.idea}`),
+    "",
+    ...priorityInsightLines,
     "",
     hasWebEnrichment
       ? "完整版 PDF 已附带补充回答、建议方案、新潮观点与名词解释、相关资料补充、最新背景信息、延伸阅读。"

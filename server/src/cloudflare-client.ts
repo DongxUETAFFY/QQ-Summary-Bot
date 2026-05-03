@@ -8,6 +8,12 @@ import type {
   SummaryResult
 } from "./types.js";
 
+const GROUP_REPLY_TIMEOUT_MS = 18_000;
+
+function isAbortTimeoutError(error: unknown): boolean {
+  return error === "timeout" || (error instanceof Error && error.name === "AbortError");
+}
+
 export class CloudflareClient {
   constructor(private readonly config: ServerConfig) {}
 
@@ -84,11 +90,25 @@ export class CloudflareClient {
   }
 
   async getGroupReply(payload: GroupChatCommandPayload): Promise<string> {
-    const response = await fetch(`${this.config.workerBaseUrl}/api/internal/chat-command`, {
-      method: "POST",
-      headers: this.headers,
-      body: JSON.stringify(payload)
-    });
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort("timeout"), GROUP_REPLY_TIMEOUT_MS);
+    let response: Response;
+
+    try {
+      response = await fetch(`${this.config.workerBaseUrl}/api/internal/chat-command`, {
+        method: "POST",
+        headers: this.headers,
+        body: JSON.stringify(payload),
+        signal: controller.signal
+      });
+    } catch (error) {
+      if (isAbortTimeoutError(error)) {
+        throw new Error("Group reply request timed out");
+      }
+      throw error;
+    } finally {
+      clearTimeout(timer);
+    }
 
     if (!response.ok) {
       throw new Error(`Failed to get group reply: ${response.status} ${await response.text()}`);

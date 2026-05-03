@@ -15,7 +15,8 @@ const config = {
   volcengineApiKey: "key",
   volcengineModel: "model",
   volcengineBaseUrl: "https://example.com/api/coding/v3",
-  downloadDir: "E:/duihua/.tmp/test-summary-runner"
+  downloadDir: "E:/duihua/.tmp/test-summary-runner",
+  priorityMemberIds: new Set(["879600610"])
 } as ServerConfig;
 
 const summary: SummaryResult = {
@@ -27,7 +28,8 @@ const summary: SummaryResult = {
   smallTalkNote: "small talk",
   supplementalAnswers: [],
   proposalSuggestions: [],
-  termExplanations: []
+  termExplanations: [],
+  priorityMemberInsights: []
 };
 
 beforeEach(async () => {
@@ -48,16 +50,19 @@ describe("summary runner helpers", () => {
   test("merges consecutive messages from the same sender", () => {
     const merged = compactSummaryMessages([
       {
+        sender_id: "42",
         sender_name: "Alice",
         content_text: "第一句",
         sent_at: "2026-04-23T15:00:00+08:00"
       },
       {
+        sender_id: "42",
         sender_name: "Alice",
         content_text: "第二句",
         sent_at: "2026-04-23T15:00:01+08:00"
       },
       {
+        sender_id: "43",
         sender_name: "Bob",
         content_text: "第三句",
         sent_at: "2026-04-23T15:00:02+08:00"
@@ -71,26 +76,55 @@ describe("summary runner helpers", () => {
   test("includes supplemental answers and proposal suggestions in the prompt schema", () => {
     const prompt = buildSummaryPrompt([
       {
+        sender_id: "879600610",
         sender_name: "pr4yer",
         content_text: "@AI-Centric 有没有最新的 harness 实践，比如怎么构建 AI 友好的 repo，怎么写 spec",
         sent_at: "2026-04-23T23:02:29+08:00"
       }
-    ]);
+    ], config.priorityMemberIds);
 
     expect(prompt).toContain("supplementalAnswers");
     expect(prompt).toContain("proposalSuggestions");
+    expect(prompt).toContain("priorityMemberInsights");
     expect(prompt).toContain("Identify explicit questions");
     expect(prompt).toContain("Identify half-formed ideas");
+  });
+
+  test("marks configured priority member messages in the transcript", () => {
+    const prompt = buildSummaryPrompt(
+      [
+        {
+          sender_id: "879600610",
+          sender_name: "PriorityAlice",
+          content_text: "MCP 工具注册应该先做能力边界，再考虑插件市场。",
+          sent_at: "2026-04-23T20:00:00+08:00"
+        },
+        {
+          sender_id: "123",
+          sender_name: "Bob",
+          content_text: "普通消息",
+          sent_at: "2026-04-23T20:01:00+08:00"
+        }
+      ],
+      config.priorityMemberIds
+    );
+
+    expect(prompt).toContain("Priority member knowledge signals");
+    expect(prompt).toContain("PriorityAlice (priority)");
+    expect(prompt).toContain("Bob: 普通消息");
+    expect(prompt).not.toContain("Bob (priority)");
   });
 
   test("prioritizes frontier engineering signals even when mentioned briefly", () => {
     const prompt = buildSummaryPrompt([
       {
+        sender_id: "1",
         sender_name: "Alice",
         content_text: "今天水群好多，晚上吃啥？",
         sent_at: "2026-04-23T20:00:00+08:00"
       },
       {
+        sender_id: "2",
         sender_name: "Bob",
         content_text: "可以试试 SDD + TDD + DDD，让 agent 写代码更可控。",
         sent_at: "2026-04-23T20:01:00+08:00"
@@ -130,6 +164,7 @@ describe("runDuePendingSummaryJobs", () => {
       messages: [
         {
           sender_name: "Alice",
+          sender_id: "42",
           content_text: "RAG 召回怎么评估？",
           sent_at: "2026-04-24T08:00:00+08:00"
         }
@@ -174,6 +209,7 @@ describe("runScheduledSummaryTick", () => {
       messages: [
         {
           sender_name: "Alice",
+          sender_id: "42",
           content_text: "Harness 和 spec 怎么写？",
           sent_at: "2026-04-24T13:00:00+08:00"
         }
@@ -243,6 +279,7 @@ describe("runScheduledSummaryTick", () => {
       messages: [
         {
           sender_name: "Alice",
+          sender_id: "42",
           content_text: "How should we write AI-friendly specs?",
           sent_at: "2026-04-25T13:00:00+08:00"
         }

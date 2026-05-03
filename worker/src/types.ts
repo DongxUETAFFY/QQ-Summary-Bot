@@ -64,6 +64,22 @@ export interface ProposalSuggestion {
   nextSteps: string[];
 }
 
+export interface SummaryMessage {
+  sender_id: string;
+  sender_name: string;
+  content_text: string;
+  sent_at: string;
+}
+
+export interface PriorityMemberInsight {
+  memberId: string;
+  memberName: string;
+  originalSignal: string;
+  restatement: string;
+  generalization: string;
+  extensionQuestions: string[];
+}
+
 export interface SummaryResult {
   learningOverview: string;
   topTakeaways: string[];
@@ -79,6 +95,7 @@ export interface SummaryResult {
   supplementalAnswers: SupplementalAnswer[];
   proposalSuggestions: ProposalSuggestion[];
   termExplanations: SummaryTermExplanation[];
+  priorityMemberInsights: PriorityMemberInsight[];
   webEnrichment?: SummaryWebEnrichment;
 }
 

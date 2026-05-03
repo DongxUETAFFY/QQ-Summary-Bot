@@ -85,6 +85,40 @@ describe("handleGroupChat", () => {
     );
   });
 
+  test("returns the reply even when saving chat history fails", async () => {
+    resetMocks();
+    dbMock.saveChatTurn.mockRejectedValueOnce(new Error("d1 unavailable"));
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+
+    const response = await handleGroupChat(
+      new Request("https://example.com/api/internal/chat-command", {
+        method: "POST",
+        body: JSON.stringify({
+          group_id: "1034714395",
+          message_id: "mid-save-fails",
+          user_id: "42",
+          user_name: "Alice",
+          prompt: "解释一下 RAG"
+        })
+      }),
+      env
+    );
+
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toEqual({
+      reply: "这是测试回复"
+    });
+    expect(dbMock.saveChatTurn).toHaveBeenCalledWith(
+      env.DB,
+      expect.objectContaining({
+        message_id: "mid-save-fails",
+        reply: "这是测试回复"
+      })
+    );
+    await Promise.resolve();
+    expect(warnSpy).toHaveBeenCalledWith("chat_turn_save_failed", "Error: d1 unavailable");
+  });
+
   test("returns stateless replies without loading chat history", async () => {
     resetMocks();
     chatMock.buildStatelessGroupReply.mockReturnValue("我当前配置的模型是 model。");

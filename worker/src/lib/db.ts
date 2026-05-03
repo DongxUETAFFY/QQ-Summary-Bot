@@ -5,6 +5,7 @@ import type {
   JobType,
   PendingSummaryJobRecord,
   PreparedSummaryJobRecord,
+  SummaryMessage,
   SummaryResult
 } from "../types";
 
@@ -78,10 +79,10 @@ export async function getMessagesForWindow(
   groupId: string,
   windowStart: string,
   windowEnd: string
-): Promise<Array<{ sender_name: string; content_text: string; sent_at: string }>> {
+): Promise<SummaryMessage[]> {
   const result = await db
     .prepare(
-      `SELECT rm.sender_name, rm.content_text, rm.sent_at
+      `SELECT rm.sender_id, rm.sender_name, rm.content_text, rm.sent_at
        FROM raw_messages rm
        JOIN monitored_groups mg ON mg.id = rm.group_id
        WHERE mg.platform_group_id = ?1
@@ -90,7 +91,7 @@ export async function getMessagesForWindow(
        ORDER BY rm.sent_at ASC`
     )
     .bind(groupId, windowStart, windowEnd)
-    .all<{ sender_name: string; content_text: string; sent_at: string }>();
+    .all<SummaryMessage>();
 
   return result.results;
 }
@@ -165,6 +166,10 @@ export async function saveSummaryResult(
   result: SummaryResult,
   reportHtml: string
 ): Promise<void> {
+  const priorityInsightLines = (result.priorityMemberInsights || [])
+    .slice(0, 2)
+    .map((item, index) => `${index + 1}. ${item.memberName || item.memberId} - ${item.generalization}`);
+
   const digestText = [
     "本时段最值得关注的 3 个学习点：",
     ...result.topTakeaways.map((item, index) => `${index + 1}. ${item}`),
@@ -177,6 +182,9 @@ export async function saveSummaryResult(
     "",
     "建议方案：",
     ...(result.proposalSuggestions || []).slice(0, 2).map((item, index) => `${index + 1}. ${item.idea}`),
+    "",
+    "重点成员洞察：",
+    ...priorityInsightLines,
     "",
     "PDF 已附带补充回答、建议方案、新概念解释和联网延伸资料。"
   ].join("\n");

@@ -48,6 +48,16 @@ const summary: SummaryResult = {
       distinction: "区别于单轮问答。",
       example: "先检索，再规划，再执行。"
     }
+  ],
+  priorityMemberInsights: [
+    {
+      memberId: "879600610",
+      memberName: "PriorityAlice",
+      originalSignal: "MCP 工具注册应该先定义能力边界。",
+      restatement: "工具接入前要先明确可调用能力与限制。",
+      generalization: "MCP tool capability boundary design",
+      extensionQuestions: ["MCP 工具权限边界怎么设计？"]
+    }
   ]
 };
 
@@ -60,6 +70,8 @@ describe("buildWebEnrichmentTopics", () => {
     expect(topics).toContain("Agentic Workflow");
     expect(topics.some((item) => item.includes("怎么写 spec"))).toBe(true);
     expect(topics.some((item) => item.includes("多 agent"))).toBe(true);
+    expect(topics).toContain("MCP tool capability boundary design");
+    expect(topics.some((item) => item.includes("权限边界"))).toBe(true);
     expect(topics.length).toBeLessThanOrEqual(10);
     expect(new Set(topics).size).toBe(topics.length);
   });

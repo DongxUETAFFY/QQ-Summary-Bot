@@ -5,7 +5,7 @@ export function getTimezone(env: Env): string {
 }
 
 export function getVolcengineBaseUrl(env: Env): string {
-  return env.VOLCENGINE_BASE_URL || "https://ark.cn-beijing.volces.com/api/coding/v3";
+  return env.VOLCENGINE_BASE_URL || "https://api.deepseek.com";
 }
 
 export function getRecipientQQ(env: Env): string {

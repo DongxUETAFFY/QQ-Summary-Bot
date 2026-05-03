@@ -19,6 +19,6 @@
   },
   "vars": {
     "TIMEZONE": "Asia/Shanghai",
-    "VOLCENGINE_BASE_URL": "https://ark.cn-beijing.volces.com/api/coding/v3"
+    "VOLCENGINE_BASE_URL": "https://api.deepseek.com"
   }
 }

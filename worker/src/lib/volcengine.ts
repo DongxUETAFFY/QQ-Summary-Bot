@@ -10,7 +10,7 @@ interface VolcengineChatCompletionResponse {
 }
 
 const DEFAULT_TIMEOUT_MS = 20_000;
-const PLAIN_TEXT_TIMEOUT_MS = 45_000;
+const PLAIN_TEXT_TIMEOUT_MS = 20_000;
 const PLAIN_TEXT_MAX_TOKENS = 700;
 
 interface VolcengineRequestOptions {

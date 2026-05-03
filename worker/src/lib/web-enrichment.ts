@@ -89,9 +89,29 @@ function pushTopic(target: string[], seen: Set<string>, raw: string): void {
 }
 
 export function buildWebEnrichmentTopics(summary: SummaryResult): string[] {
-  return [...buildPrimaryTopics(summary), ...buildBackgroundTopics(summary)].filter(
+  return dedupeTopics([...buildPriorityTopics(summary), ...buildPrimaryTopics(summary), ...buildBackgroundTopics(summary)]).slice(
+    0,
+    10
+  );
+}
+
+function dedupeTopics(topics: string[]): string[] {
+  return topics.filter(
     (topic, index, list) => list.findIndex((item) => item.toLowerCase() === topic.toLowerCase()) === index
   );
+}
+
+function buildPriorityTopics(summary: SummaryResult): string[] {
+  const topics: string[] = [];
+  const seen = new Set<string>();
+
+  for (const item of summary.priorityMemberInsights || []) {
+    pushTopic(topics, seen, item.generalization);
+    item.extensionQuestions.forEach((question) => pushTopic(topics, seen, question));
+    pushTopic(topics, seen, item.originalSignal);
+  }
+
+  return topics.slice(0, 3);
 }
 
 function buildPrimaryTopics(summary: SummaryResult): string[] {
@@ -355,7 +375,7 @@ export async function generateWebEnrichment(env: Env, summary: SummaryResult): P
     return undefined;
   }
 
-  const primaryTopics = buildPrimaryTopics(summary);
+  const primaryTopics = dedupeTopics([...buildPriorityTopics(summary), ...buildPrimaryTopics(summary)]).slice(0, 7);
   const backgroundTopics = buildBackgroundTopics(summary);
 
   if (primaryTopics.length === 0 && backgroundTopics.length === 0) {

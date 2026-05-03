@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { createDeliveryTask, getPendingSummaryJobs } from "../src/lib/db";
+import { createDeliveryTask, getMessagesForWindow, getPendingSummaryJobs } from "../src/lib/db";
 
 function createSqlCaptureDb() {
   const captured = {
@@ -22,6 +22,9 @@ function createSqlCaptureDb() {
         },
         async all() {
           return { results: [] };
+        },
+        async first() {
+          return null;
         }
       };
     }
@@ -40,6 +43,16 @@ describe("summary job db queries", () => {
     expect(captured.sql).toContain("status = 'processing'");
     expect(captured.sql).toContain("updated_at");
     expect(captured.binds).toHaveLength(1);
+  });
+
+  test("selects sender ids for server-side priority member weighting", async () => {
+    const { db, captured } = createSqlCaptureDb();
+
+    await getMessagesForWindow(db, "1034714395", "2026-04-23T00:00:00+08:00", "2026-04-23T14:59:59+08:00");
+
+    expect(captured.sql).toContain("rm.sender_id");
+    expect(captured.sql).toContain("rm.sender_name");
+    expect(captured.binds).toEqual(["1034714395", "2026-04-23T00:00:00+08:00", "2026-04-23T14:59:59+08:00"]);
   });
 
   test("creates delivery tasks idempotently for a summary recipient", async () => {

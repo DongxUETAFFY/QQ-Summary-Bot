@@ -26,7 +26,7 @@ export function buildSummaryPrompt(messages: Array<{ sender_name: string; conten
     "10. 只返回 JSON，不要输出 Markdown。",
     "",
     "JSON schema:",
-    '{"learningOverview":"string","topTakeaways":["string"],"coreThemes":[{"title":"string","focus":"string","viewpoints":["string"],"conclusion":"string"}],"deepening":"string","openQuestions":["string"],"smallTalkNote":"string","supplementalAnswers":[{"question":"string","answer":"string"}],"proposalSuggestions":[{"idea":"string","challenge":"string","recommendation":"string","nextSteps":["string"]}],"termExplanations":[{"term":"string","definition":"string","contextMeaning":"string","whyItMatters":"string","distinction":"string","example":"string"}]}',
+    '{"learningOverview":"string","topTakeaways":["string"],"coreThemes":[{"title":"string","focus":"string","viewpoints":["string"],"conclusion":"string"}],"deepening":"string","openQuestions":["string"],"smallTalkNote":"string","supplementalAnswers":[{"question":"string","answer":"string"}],"proposalSuggestions":[{"idea":"string","challenge":"string","recommendation":"string","nextSteps":["string"]}],"termExplanations":[{"term":"string","definition":"string","contextMeaning":"string","whyItMatters":"string","distinction":"string","example":"string"}],"priorityMemberInsights":[{"memberId":"string","memberName":"string","originalSignal":"string","restatement":"string","generalization":"string","extensionQuestions":["string"]}]}',
     "",
     "以下是群聊记录：",
     transcript
@@ -47,7 +47,8 @@ export async function generateSummary(
       smallTalkNote: "本时间段没有可供总结的学习讨论。",
       supplementalAnswers: [],
       proposalSuggestions: [],
-      termExplanations: []
+      termExplanations: [],
+      priorityMemberInsights: []
     };
   }
 
