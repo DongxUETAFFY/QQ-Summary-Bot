@@ -1,126 +1,135 @@
-# QQ Summary Bot
+# QQ-Summary-Bot
 
-QQ Summary Bot is a two-runtime TypeScript system for QQ group knowledge capture, daily digest generation, and lightweight in-group AI replies.
+一个基于 TypeScript 的双运行时 QQ 群知识沉淀与 AI 日报系统。自动监听 QQ 群消息，每天生成两篇 AI 驱动的学习总结报告（文本摘要 + PDF），同时支持群内 `/testseed` 指令和 `@机器人` 的实时 AI 对话。
 
-It is designed around one monitored QQ group:
+## 核心功能
 
-- `NapCatQQ` receives group events and sends QQ replies
-- a Node.js `sync-agent` forwards messages, polls tasks, and runs long summary jobs
-- a `Cloudflare Worker` stores data in `D1`, handles chat APIs, schedules reports, and prepares delivery payloads
-- the system sends a short private summary first, then a PDF report
+- **实时群聊 AI 回复**：通过 `/testseed` 指令或 `@机器人` 触发 AI 对话，支持上下文连续对话（最近 5 轮）、网络搜索增强、安全关键词过滤，以及两种人格模式（默认 `testseed` 和趣味 `testseedtaffy` 塔菲风格）。
+- **每日双次学习摘要**：每天 15:00 和 23:59（北京时间）自动生成两篇 AI 总结报告，覆盖核心主题、关键要点、深度分析、未决问题、补充回答、提案建议、术语解释等结构化内容。
+- **PDF 报告生成**：通过 Cloudflare Browser Binding（Puppeteer）将结构化摘要渲染为专业排版的 A4 中文 PDF 报告。
+- **重点成员洞察**：可配置高信号成员名单，对其发言进行知识信号提取、泛化重组和延伸提问标注。
+- **前沿术语解释**：AI 自动识别并解释 SDD、TDD、DDD、MCP、RAG、evals、context engineering、agent workflows 等前沿术语，配有定义、上下文含义、重要性和对比辨析。
+- **网络信息增强**：通过 Tavily Search API 进行智能搜索规划，为摘要补充相关资源、最新背景和扩展阅读（优先权威文档和论文来源）。
+- **私聊投递管道**：先发送文本摘要，再通过 NapCatQQ 上传 PDF 文件，支持幂等投递和重试机制。
 
-## What It Does
+## 架构概览
 
-- Monitors one designated QQ group
-- Stores raw messages for later summarization
-- Supports in-group `/testseed` and `@bot` chat replies
-- Builds two daily reports:
-  - `15:00` Asia/Shanghai: summarizes `00:00-14:59`
-  - `23:59` Asia/Shanghai: summarizes `15:00-23:58`
-- Produces:
-  - a short text digest
-  - a full PDF report
-- Adds optional web enrichment for:
-  - related resources
-  - latest background
-  - extended reading
+```
+┌─────────────────────────────────────────────────┐
+│                    QQ 群聊                       │
+└─────────────────┬───────────────────────────────┘
+                  │
+        ┌─────────▼──────────┐
+        │   NapCatQQ 容器     │  ← QQ Bot 框架 (Docker)
+        └─────────┬──────────┘
+                  │ webhook
+        ┌─────────▼──────────┐
+        │  sync-agent 容器    │  ← Node.js 同步代理 (Docker)
+        │  • 消息转发         │
+        │  • 长摘要生成       │
+        │  • 投递任务轮询     │
+        └─────────┬──────────┘
+                  │ HTTPS
+        ┌─────────▼──────────┐
+        │ Cloudflare Worker  │  ← 核心 API + 调度
+        │  • D1 数据库        │
+        │  • 聊天 API         │
+        │  • PDF 渲染         │
+        │  • 定时触发器       │
+        └────────────────────┘
+```
 
-## Architecture
+### `worker/` — Cloudflare Worker
 
-The project is split into two services.
+- 消息入库 API
+- 群聊指令 API
+- D1 数据持久化
+- 摘要任务创建与完成
+- 投递任务管理
+- HTML 报告 / PDF 渲染
+- Cron 定时触发器
 
-### `worker/`
+### `server/` — Node.js 同步代理
 
-Cloudflare Worker responsibilities:
+- 接收 NapCatQQ webhook 事件
+- 转发原始消息到 Worker
+- 轮询待处理的投递任务
+- 发送 QQ 私聊文本和 PDF
+- 在服务端执行长摘要生成（避免 Worker 超时）
 
-- message ingestion API
-- group chat command API
-- D1 persistence
-- summary job creation and completion
-- delivery task creation
-- report HTML / PDF generation
-- scheduled triggers
+### `deploy/` — 部署资源
 
-Important directories:
+- Docker Compose 编排（NapCat + sync-agent）
+- Server Dockerfile
+- 环境变量模板
 
-- `worker/src/routes/`: API route handlers
-- `worker/src/lib/`: auth, DB access, chat logic, summary logic, PDF helpers, model clients
-- `worker/schema/`: D1 migrations
-- `worker/test/`: Worker-side tests
+## 技术栈
 
-### `server/`
+| 层级 | 技术 |
+|------|------|
+| 语言 | TypeScript（严格模式，ES 模块） |
+| Worker 运行时 | Cloudflare Workers (Wrangler CLI) |
+| Worker 数据库 | Cloudflare D1 (SQLite 兼容) |
+| Worker 浏览器 | Cloudflare Browser Binding (Puppeteer) |
+| Server 运行时 | Node.js 22 |
+| QQ 接入 | NapCatQQ (Docker) |
+| AI / LLM | DeepSeek API（兼容 OpenAI 接口） |
+| 网络搜索 | Tavily Search API |
+| 部署 | Docker Compose |
+| 测试 | Vitest |
 
-Node.js sync-agent responsibilities:
+## 每日摘要时间表
 
-- receives NapCat webhook events
-- forwards raw messages to the Worker
-- polls pending delivery tasks
-- sends QQ private text and PDF
-- runs long summary generation on the server side to avoid Worker timeout issues
+| 报告 | Cron (UTC) | 北京时间 | 覆盖范围 |
+|------|-----------|---------|---------|
+| 午后报告 | `0 7 * * *` (07:00) | 15:00 | 当日 00:00–14:59 的消息 |
+| 晚间报告 | `59 15 * * *` (15:59) | 23:59 | 当日 15:00–23:58 的消息 |
 
-Important directories:
+每篇报告产出：
 
-- `server/src/`: sync-agent source
-- `server/test/`: server-side tests
+1. 一份短文本摘要（学习概览、核心要点、开放问题、补充回答、提案建议、重点成员洞察）
+2. 一份完整 PDF 报告（包含所有板块 + 术语解释 + 网络增强资源）
 
-### `deploy/`
+## 快速开始
 
-Deployment assets:
+### 前置条件
 
-- Docker Compose stack
-- server Dockerfile
-- local env templates
+- Node.js 22+
+- Docker 和 Docker Compose
+- Cloudflare 账号（已开通 Workers、D1、Browser Binding）
+- NapCatQQ 部署环境
+- DeepSeek API Key
+- Tavily API Key（可选，用于网络增强）
 
-### `docs/`
-
-Project specs, plans, handoff notes, and operations docs.
-
-## Runtime Flow
-
-### Realtime group reply
-
-1. A user sends `/testseed ...` or `@bot ...` in the QQ group.
-2. NapCat posts the event to `sync-agent`.
-3. `sync-agent` calls the Worker chat API.
-4. The Worker chooses:
-   - a stateless fast-path reply for common questions, or
-   - a contextual model-generated reply using recent turns
-5. `sync-agent` sends the final text back through NapCat.
-
-### Daily summary
-
-1. Cloudflare Cron creates a summary job at `15:00` and `23:59` Asia/Shanghai.
-2. `sync-agent` picks up pending jobs.
-3. `sync-agent` fetches the relevant messages and generates the long-form summary.
-4. The Worker stores the result and creates a delivery task.
-5. `sync-agent` polls deliveries and sends:
-   - private text summary
-   - PDF report
-
-## Tech Stack
-
-- TypeScript
-- Node.js
-- Cloudflare Workers
-- Cloudflare D1
-- Cloudflare Browser binding
-- NapCatQQ
-- Docker Compose
-- Vitest
-
-## Local Development
-
-### Worker
+### 1. 部署 Worker
 
 ```bash
 cd worker
 npm install
-npm test
+
+# 设置 Worker 密钥
+npx wrangler secret put AGENT_TOKEN
+npx wrangler secret put VOLCENGINE_API_KEY
+npx wrangler secret put VOLCENGINE_MODEL
+npx wrangler secret put VOLCENGINE_CHAT_MODEL
+npx wrangler secret put REPORT_RECIPIENT_QQ
+npx wrangler secret put MONITORED_GROUP_ID
+npx wrangler secret put MONITORED_GROUP_NAME
+npx wrangler secret put TAVILY_API_KEY   # 可选
+
+# 创建 D1 数据库并应用迁移
+npx wrangler d1 create qq-summary-db
+npx wrangler d1 execute qq-summary-db --file=./schema/001_initial.sql
+npx wrangler d1 execute qq-summary-db --file=./schema/002_chat_turns.sql
+npx wrangler d1 execute qq-summary-db --file=./schema/003_delivery_task_idempotency.sql
+
+# 类型检查、测试、部署
 npm run typecheck
-npm run dev
+npm test
+npm run deploy
 ```
 
-### Server
+### 2. 部署 Server
 
 ```bash
 cd server
@@ -128,103 +137,178 @@ npm install
 npm test
 npm run typecheck
 npm run build
+
+# 复制环境变量模板并填写实际值
+cp ../deploy/server.env.example ../deploy/server.env
+# 编辑 ../deploy/server.env 填入真实配置
+
 npm start
 ```
 
-## Cloudflare Setup
-
-From `worker/`:
-
-1. Configure `wrangler.jsonc`
-2. Create or bind a D1 database
-3. Apply migrations
-4. Set Worker secrets
-5. Deploy
-
-Typical commands:
+### 3. 使用 Docker Compose 一键部署
 
 ```bash
-cd worker
-npm install
-npm run typecheck
-npm test
-npm run deploy
+cd deploy
+# 确保 server.env 已正确配置
+docker compose up -d
 ```
 
-Common Worker secrets:
+## 配置说明
 
-- `AGENT_TOKEN`
-- `VOLCENGINE_API_KEY`
-- `VOLCENGINE_MODEL`
-- `VOLCENGINE_CHAT_MODEL` (optional)
-- `REPORT_RECIPIENT_QQ`
-- `MONITORED_GROUP_ID`
-- `TAVILY_API_KEY` (optional)
+### Server 环境变量 (`deploy/server.env`)
 
-## Server Deployment
+| 变量 | 说明 |
+|------|------|
+| `PORT` | sync-agent 监听端口 |
+| `WORKER_BASE_URL` | Cloudflare Worker 基础 URL |
+| `AGENT_TOKEN` | 内部 API 认证令牌 |
+| `MONITORED_GROUP_ID` | 被监听的 QQ 群号 |
+| `RECIPIENT_QQ` | 接收报告的目标 QQ 号 |
+| `BOT_QQ` | 机器人 QQ 号 |
+| `NAPCAT_BASE_URL` | NapCatQQ API 地址 |
+| `NAPCAT_ACCESS_TOKEN` | NapCatQQ 访问令牌 |
+| `POLL_INTERVAL_MS` | 投递轮询间隔（毫秒） |
+| `SUMMARY_CHECK_INTERVAL_MS` | 摘要任务轮询间隔（毫秒） |
+| `DOWNLOAD_DIR` | PDF 下载目录 |
+| `PRIORITY_MEMBER_IDS` | 重点成员 QQ 号列表 |
+| `VOLCENGINE_API_KEY` | LLM API 密钥 |
+| `VOLCENGINE_MODEL` | LLM 模型名称 |
+| `VOLCENGINE_BASE_URL` | LLM API 基础 URL |
+| `FISH_AUDIO_API_KEY` | TTS 语音合成密钥（可选） |
+| `FISH_AUDIO_REFERENCE_ID` | TTS 参考音色 ID（可选） |
+| `FISH_AUDIO_BASE_URL` | TTS API 基础 URL（可选） |
 
-The server is intended to run in an isolated directory such as:
+### Worker 密钥 (Wrangler Secrets)
 
-```bash
-/opt/qq-learning-bot
-```
+| 密钥 | 说明 |
+|------|------|
+| `AGENT_TOKEN` | 内部 API 认证令牌 |
+| `VOLCENGINE_API_KEY` | LLM API 密钥 |
+| `VOLCENGINE_MODEL` | 摘要用 LLM 模型 |
+| `VOLCENGINE_CHAT_MODEL` | 聊天用 LLM 模型（可选） |
+| `REPORT_RECIPIENT_QQ` | 接收报告的目标 QQ 号 |
+| `MONITORED_GROUP_ID` | 被监听的 QQ 群号 |
+| `MONITORED_GROUP_NAME` | 被监听的 QQ 群名称 |
+| `TAVILY_API_KEY` | Tavily 搜索 API 密钥（可选） |
 
-Typical deploy flow:
+## 运行时流程
 
-1. Package `server/` and `deploy/`
-2. Upload to the Ubuntu server
-3. Extract into `/opt/qq-learning-bot`
-4. Rebuild only `sync-agent`
-5. Do not restart `NapCat` unless login recovery is required
+### 实时群聊回复
 
-## Commands
+1. 用户在 QQ 群中发送 `/testseed ...` 或 `@机器人 ...`
+2. NapCat 将事件推送到 sync-agent
+3. sync-agent 调用 Worker 聊天 API
+4. Worker 选择回复策略：
+   - **快速路径**：对常见工具类问题、敏感内容拒绝、模型名称查询等进行无状态快速回复
+   - **上下文路径**：使用最近 5 轮聊天记录进行 LLM 上下文生成
+5. sync-agent 通过 NapCat 将回复发回群聊
+
+### 每日摘要
+
+1. Cloudflare Cron 触发器在北京时间 15:00 和 23:59 创建摘要任务
+2. sync-agent 轮询发现待处理任务
+3. sync-agent 拉取对应时间窗口的消息并通过 LLM 生成结构化摘要
+4. Worker 存储摘要结果并创建投递任务
+5. sync-agent 轮询投递任务，依次发送：
+   - 私聊文本摘要
+   - PDF 报告文件
+
+## 本地开发
 
 ### Worker
 
 ```bash
 cd worker
-npm test
-npm run typecheck
-npm run dev
-npm run deploy
+npm install
+npm run dev        # 启动本地 Wrangler 开发服务器
+npm test           # 运行测试
+npm run typecheck  # 类型检查
 ```
 
 ### Server
 
 ```bash
 cd server
-npm test
-npm run typecheck
-npm run build
-npm start
+npm install
+npm test           # 运行测试
+npm run typecheck  # 类型检查
+npm run build      # 编译 TypeScript
+npm start          # 启动服务
 ```
 
-## Testing
+## 测试
 
-This repo uses `Vitest`.
+本项目使用 Vitest 进行测试。
 
-- Worker tests: `worker/test/`
-- Server tests: `server/test/`
+- Worker 测试：`worker/test/`（14 个测试文件）
+- Server 测试：`server/test/`（8 个测试文件）
 
-Before shipping changes, run:
+提交代码前请运行：
 
 ```bash
 cd worker && npm test && npm run typecheck
 cd server && npm test && npm run typecheck && npm run build
 ```
 
-## Security
+## 数据库结构
 
-- Do not commit real secrets
-- Keep local deployment secrets in ignored files under `deploy/`
-- Manage Cloudflare secrets through Wrangler
-- Avoid restarting NapCat casually, because it can drop the QQ login state
+D1 数据库包含以下表：
 
-## Repository Notes
+- `monitored_groups` — 被监听的群组配置
+- `raw_messages` — 原始消息存储
+- `summary_jobs` — 摘要任务管理
+- `delivery_tasks` — 投递任务队列
+- `chat_turns` — 聊天上下文历史
+- `system_config` — 系统配置键值存储
 
-- Generated directories such as `node_modules/`, `server/dist/`, and `.tmp/` should not be edited manually
-- Long-running summaries are intentionally generated on the server side, not inside the Worker
-- The system is optimized for:
-  - fast first replies in group chat
-  - reliable scheduled summaries
-  - isolated deployment from other projects on the same server
+## 安全提醒
+
+- **切勿提交真实密钥**：将 `deploy/server.env` 等敏感文件加入 `.gitignore`
+- Worker 密钥通过 `wrangler secret put` 管理，不写入本地文件
+- 所有 API 路由均需 `AGENT_TOKEN` 认证
+- 包含敏感关键词检测，拒绝泄露 token/密钥/密码
+- 避免随意重启 NapCat 容器，可能导致 QQ 登录态丢失
+
+## 服务器部署
+
+服务端建议部署在独立目录，如：
+
+```bash
+/opt/qq-syncer  # 项目目录，git clone 到的路径
+```
+
+典型部署流程：
+
+1. 将 `server/` 和 `deploy/` 打包上传到 Ubuntu 服务器
+2. 解压到部署目录
+3. 仅重建 `sync-agent` 容器
+4. 非必要不要重启 NapCat 容器（避免登录态丢失）
+
+## 项目结构
+
+```
+├── worker/                     # Cloudflare Worker
+│   ├── src/
+│   │   ├── index.ts            # Worker 入口
+│   │   ├── routes/             # API 路由
+│   │   └── lib/                # 认证、数据库、聊天、摘要、PDF 等
+│   ├── schema/                 # D1 数据库迁移文件
+│   └── test/                   # Worker 测试
+├── server/                     # Node.js 同步代理
+│   ├── src/                    # 源码
+│   ├── scripts/                # 脚本工具
+│   └── test/                   # Server 测试
+├── deploy/                     # 部署资源
+│   ├── docker-compose.yml      # Docker 编排文件
+│   ├── server.Dockerfile       # Server Docker 镜像
+│   ├── server.env.example      # 环境变量模板
+│   └── worker.env.example      # Worker 密钥模板
+└── docs/                       # 项目文档
+    └── superpowers/
+        ├── plans/              # 实现计划
+        └── specs/              # 设计文档
+```
+
+## 许可证
+
+MIT
