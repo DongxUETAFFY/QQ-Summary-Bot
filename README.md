@@ -1,76 +1,230 @@
-# QQ Learning Bot
+# QQ Summary Bot
 
-This project builds a QQ knowledge-summary pipeline:
+QQ Summary Bot is a two-runtime TypeScript system for QQ group knowledge capture, daily digest generation, and lightweight in-group AI replies.
 
-- NapCatQQ receives messages from one designated QQ group
-- A server-side sync-agent forwards messages to Cloudflare Worker
-- Cloudflare Worker stores source messages in D1
-- Two daily summary jobs run at 15:00 and 23:59 Asia/Shanghai
-- The system generates a text digest and a PDF report
-- The sync-agent sends the text first and the PDF second through QQ private chat
+It is designed around one monitored QQ group:
 
-## Layout
+- `NapCatQQ` receives group events and sends QQ replies
+- a Node.js `sync-agent` forwards messages, polls tasks, and runs long summary jobs
+- a `Cloudflare Worker` stores data in `D1`, handles chat APIs, schedules reports, and prepares delivery payloads
+- the system sends a short private summary first, then a PDF report
 
-- `worker/`: Cloudflare Worker, D1 schema, tests
-- `server/`: sync-agent that bridges NapCat and Cloudflare
-- `deploy/`: isolated deployment assets for the Ubuntu server
-- `docs/`: approved design and implementation plan
+## What It Does
 
-## Worker setup
+- Monitors one designated QQ group
+- Stores raw messages for later summarization
+- Supports in-group `/testseed` and `@bot` chat replies
+- Builds two daily reports:
+  - `15:00` Asia/Shanghai: summarizes `00:00-14:59`
+  - `23:59` Asia/Shanghai: summarizes `15:00-23:58`
+- Produces:
+  - a short text digest
+  - a full PDF report
+- Adds optional web enrichment for:
+  - related resources
+  - latest background
+  - extended reading
 
-1. Create a D1 database.
-2. Replace `REPLACE_D1_DATABASE_ID` in `worker/wrangler.jsonc`.
-3. Apply the schema:
+## Architecture
+
+The project is split into two services.
+
+### `worker/`
+
+Cloudflare Worker responsibilities:
+
+- message ingestion API
+- group chat command API
+- D1 persistence
+- summary job creation and completion
+- delivery task creation
+- report HTML / PDF generation
+- scheduled triggers
+
+Important directories:
+
+- `worker/src/routes/`: API route handlers
+- `worker/src/lib/`: auth, DB access, chat logic, summary logic, PDF helpers, model clients
+- `worker/schema/`: D1 migrations
+- `worker/test/`: Worker-side tests
+
+### `server/`
+
+Node.js sync-agent responsibilities:
+
+- receives NapCat webhook events
+- forwards raw messages to the Worker
+- polls pending delivery tasks
+- sends QQ private text and PDF
+- runs long summary generation on the server side to avoid Worker timeout issues
+
+Important directories:
+
+- `server/src/`: sync-agent source
+- `server/test/`: server-side tests
+
+### `deploy/`
+
+Deployment assets:
+
+- Docker Compose stack
+- server Dockerfile
+- local env templates
+
+### `docs/`
+
+Project specs, plans, handoff notes, and operations docs.
+
+## Runtime Flow
+
+### Realtime group reply
+
+1. A user sends `/testseed ...` or `@bot ...` in the QQ group.
+2. NapCat posts the event to `sync-agent`.
+3. `sync-agent` calls the Worker chat API.
+4. The Worker chooses:
+   - a stateless fast-path reply for common questions, or
+   - a contextual model-generated reply using recent turns
+5. `sync-agent` sends the final text back through NapCat.
+
+### Daily summary
+
+1. Cloudflare Cron creates a summary job at `15:00` and `23:59` Asia/Shanghai.
+2. `sync-agent` picks up pending jobs.
+3. `sync-agent` fetches the relevant messages and generates the long-form summary.
+4. The Worker stores the result and creates a delivery task.
+5. `sync-agent` polls deliveries and sends:
+   - private text summary
+   - PDF report
+
+## Tech Stack
+
+- TypeScript
+- Node.js
+- Cloudflare Workers
+- Cloudflare D1
+- Cloudflare Browser binding
+- NapCatQQ
+- Docker Compose
+- Vitest
+
+## Local Development
+
+### Worker
 
 ```bash
 cd worker
 npm install
-npx wrangler d1 execute qq-learning-bot --local --file=schema/001_initial.sql
+npm test
+npm run typecheck
+npm run dev
 ```
 
-4. Set secrets:
+### Server
 
 ```bash
-npx wrangler secret put AGENT_TOKEN
-npx wrangler secret put VOLCENGINE_API_KEY
-npx wrangler secret put VOLCENGINE_MODEL
-npx wrangler secret put VOLCENGINE_CHAT_MODEL
-npx wrangler secret put REPORT_RECIPIENT_QQ
-npx wrangler secret put MONITORED_GROUP_ID
+cd server
+npm install
+npm test
+npm run typecheck
+npm run build
+npm start
 ```
 
-`VOLCENGINE_CHAT_MODEL` is optional. Set it to a faster chat model to keep real-time group replies separate from heavier summary generation.
+## Cloudflare Setup
 
-5. Deploy:
+From `worker/`:
+
+1. Configure `wrangler.jsonc`
+2. Create or bind a D1 database
+3. Apply migrations
+4. Set Worker secrets
+5. Deploy
+
+Typical commands:
 
 ```bash
-npx wrangler deploy
+cd worker
+npm install
+npm run typecheck
+npm test
+npm run deploy
 ```
 
-Current default Volcengine OpenAI-compatible base URL:
+Common Worker secrets:
 
-```text
-https://ark.cn-beijing.volces.com/api/coding/v3
-```
+- `AGENT_TOKEN`
+- `VOLCENGINE_API_KEY`
+- `VOLCENGINE_MODEL`
+- `VOLCENGINE_CHAT_MODEL` (optional)
+- `REPORT_RECIPIENT_QQ`
+- `MONITORED_GROUP_ID`
+- `TAVILY_API_KEY` (optional)
 
-Current default model:
+## Server Deployment
 
-```text
-doubao-seed-2-0-pro-260215
-```
-
-## Server setup
-
-Recommended target directory:
+The server is intended to run in an isolated directory such as:
 
 ```bash
 /opt/qq-learning-bot
 ```
 
-This deployment is intentionally isolated from the existing `aobihelper` services.
+Typical deploy flow:
 
-## Manual steps still required
+1. Package `server/` and `deploy/`
+2. Upload to the Ubuntu server
+3. Extract into `/opt/qq-learning-bot`
+4. Rebuild only `sync-agent`
+5. Do not restart `NapCat` unless login recovery is required
 
-1. Provide the final NapCat login QQ account.
-2. Log into NapCat interactively on the server the first time.
-3. Provide the Volcengine Ark model endpoint ID if it differs from the planned default.
+## Commands
+
+### Worker
+
+```bash
+cd worker
+npm test
+npm run typecheck
+npm run dev
+npm run deploy
+```
+
+### Server
+
+```bash
+cd server
+npm test
+npm run typecheck
+npm run build
+npm start
+```
+
+## Testing
+
+This repo uses `Vitest`.
+
+- Worker tests: `worker/test/`
+- Server tests: `server/test/`
+
+Before shipping changes, run:
+
+```bash
+cd worker && npm test && npm run typecheck
+cd server && npm test && npm run typecheck && npm run build
+```
+
+## Security
+
+- Do not commit real secrets
+- Keep local deployment secrets in ignored files under `deploy/`
+- Manage Cloudflare secrets through Wrangler
+- Avoid restarting NapCat casually, because it can drop the QQ login state
+
+## Repository Notes
+
+- Generated directories such as `node_modules/`, `server/dist/`, and `.tmp/` should not be edited manually
+- Long-running summaries are intentionally generated on the server side, not inside the Worker
+- The system is optimized for:
+  - fast first replies in group chat
+  - reliable scheduled summaries
+  - isolated deployment from other projects on the same server

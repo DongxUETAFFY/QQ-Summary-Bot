@@ -5,6 +5,7 @@ import { runDeliveryCycle } from "./delivery-worker.js";
 import { handleNapcatGroupEvent } from "./napcat-event-handler.js";
 import { NapCatClient } from "./napcat-client.js";
 import { runScheduledSummaryTick } from "./summary-runner.js";
+import { createSingleFlightRunner } from "./single-flight.js";
 import type { NapCatGroupEvent } from "./types.js";
 
 const config = loadConfig();
@@ -52,22 +53,30 @@ createServer(async (request, response) => {
   console.log(`sync-agent listening on ${config.port}`);
 });
 
-setInterval(() => {
-  runDeliveryCycle(config, cloudflareClient, napcatClient).catch((error) => {
+const runDeliveryTick = createSingleFlightRunner("delivery cycle", async () => {
+  try {
+    await runDeliveryCycle(config, cloudflareClient, napcatClient);
+  } catch (error) {
     console.error("delivery cycle failed", error);
-  });
+  }
+});
+
+const runSummaryTick = createSingleFlightRunner("summary schedule tick", async () => {
+  try {
+    await runScheduledSummaryTick(config, cloudflareClient);
+  } catch (error) {
+    console.error("summary schedule tick failed", error);
+  }
+});
+
+setInterval(() => {
+  void runDeliveryTick();
 }, config.pollIntervalMs);
 
-runDeliveryCycle(config, cloudflareClient, napcatClient).catch((error) => {
-  console.error("initial delivery cycle failed", error);
-});
+void runDeliveryTick();
 
 setInterval(() => {
-  runScheduledSummaryTick(config, cloudflareClient).catch((error) => {
-    console.error("summary schedule tick failed", error);
-  });
+  void runSummaryTick();
 }, config.summaryCheckIntervalMs);
 
-runScheduledSummaryTick(config, cloudflareClient).catch((error) => {
-  console.error("initial summary schedule tick failed", error);
-});
+void runSummaryTick();

@@ -124,7 +124,7 @@ describe("extractChatCompletionContent", () => {
 
     expect(requestBody).toMatchObject({
       model: "chat-fast-model",
-      max_tokens: 700
+      max_tokens: 360
     });
   });
 
@@ -152,11 +152,11 @@ describe("extractChatCompletionContent", () => {
       "hello"
     );
 
-    await vi.advanceTimersByTimeAsync(12_001);
+    await vi.advanceTimersByTimeAsync(11_999);
     expect(abortCount).toBe(0);
 
     const expectation = expect(pending).rejects.toThrow("Volcengine request timed out");
-    await vi.advanceTimersByTimeAsync(8_000);
+    await vi.advanceTimersByTimeAsync(1);
     await expectation;
     expect(abortCount).toBe(1);
   });

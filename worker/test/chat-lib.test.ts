@@ -3,6 +3,7 @@ import {
   buildCapabilityReply,
   buildChatPrompt,
   buildContextMetaReply,
+  buildStatelessGroupReply,
   generateContextualGroupReply,
   generateGroupReply,
   sanitizeGroupReply,
@@ -47,6 +48,41 @@ describe("buildCapabilityReply", () => {
 
     expect(reply).toContain("最近 5 轮");
     expect(reply).toContain("不会在实时问答里随意翻全群历史");
+  });
+});
+
+describe("buildStatelessGroupReply quick replies", () => {
+  const env = {
+    VOLCENGINE_API_KEY: "key",
+    VOLCENGINE_MODEL: "deepseek-v4-pro"
+  } as never;
+
+  test("responds immediately to simple presence checks", () => {
+    const reply = buildStatelessGroupReply(env, {
+      group_id: "1034714395",
+      message_id: "mid-presence",
+      user_id: "42",
+      user_name: "Alice",
+      prompt: "说话",
+      mode: "text"
+    });
+
+    expect(reply).toBeTruthy();
+    expect(reply).not.toContain("JSON");
+  });
+
+  test("responds immediately to capability questions", () => {
+    const reply = buildStatelessGroupReply(env, {
+      group_id: "1034714395",
+      message_id: "mid-capability",
+      user_id: "42",
+      user_name: "Alice",
+      prompt: "你能做什么",
+      mode: "text"
+    });
+
+    expect(reply).toBeTruthy();
+    expect(reply).toContain("日报");
   });
 });
 
